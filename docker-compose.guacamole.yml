@@ -1,0 +1,45 @@
+services:
+  guacamole-mysql:
+    image: mysql:8.0
+    container_name: afpa_guacamole_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: guacamole_root
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole_user
+      MYSQL_PASSWORD: guacamole_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - guacamole_mysql_data:/var/lib/mysql
+      - ./infra/guacamole/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uguacamole_user", "-pguacamole_pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  guacd:
+    image: guacamole/guacd:1.5.5
+    container_name: afpa_guacd
+    restart: unless-stopped
+
+  guacamole:
+    image: guacamole/guacamole:1.5.5
+    container_name: afpa_guacamole
+    depends_on:
+      guacamole-mysql:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+    environment:
+      GUACD_HOSTNAME: guacd
+      MYSQL_HOSTNAME: guacamole-mysql
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole_user
+      MYSQL_PASSWORD: guacamole_pass
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  guacamole_mysql_data:

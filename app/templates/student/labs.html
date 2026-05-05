@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Mes labs - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Mes labs</h1>
+  </div>
+  <section class="panel">
+    {% if labs %}
+      <table>
+        <thead>
+          <tr>
+            <th>Nom</th>
+            <th>Description</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lab in labs %}
+            <tr>
+              <td>{{ lab.name }}</td>
+              <td>{{ lab.description or "-" }}</td>
+              <td><a class="button secondary" href="/student/lab/{{ lab.id }}">Ouvrir</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">Aucun lab assigné.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Connexion - OPENLABS{% endblock %}
+{% block content %}
+  <section class="panel auth-panel">
+    <div class="toolbar" style="align-items: flex-start; gap: 12px; margin-bottom: 24px;">
+      <div>
+        <h1>Connexion formateur</h1>
+        <p class="muted">Connectez-vous pour accéder à votre espace de gestion de labs.</p>
+      </div>
+    </div>
+    {% if error %}
+      <div class="alert error">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login">
+      <div class="field-group">
+        <label for="username">Identifiant</label>
+        <input id="username" name="username" type="text" autocomplete="username" required>
+      </div>
+      <div class="field-group">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit">Se connecter</button>
+    </form>
+  </section>
+{% endblock %}

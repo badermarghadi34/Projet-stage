@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Modifier {{ machine.name }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Modifier {{ machine.name }}</h1>
+    <a class="button secondary" href="/trainer/labs/{{ lab.id }}">Retour</a>
+  </div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <section class="panel">
+    <dl style="margin-bottom: 22px;">
+      <dt>Provider</dt>
+      <dd>{{ machine.provider_id }}</dd>
+      <dt>Mode</dt>
+      <dd>{{ machine.creation_mode }}</dd>
+      <dt>Datastore</dt>
+      <dd>{{ machine.datastore or "-" }}</dd>
+      <dt>Réseau</dt>
+      <dd>{{ machine.network or "-" }}</dd>
+      <dt>CPU / RAM</dt>
+      <dd>{{ machine.cpu or "-" }} CPU / {{ machine.ram_mb or "-" }} MB</dd>
+    </dl>
+    <form method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/edit">
+      <div class="form-grid">
+        <div>
+          <label for="ip_address">IP</label>
+          <input id="ip_address" name="ip_address" type="text" value="{{ machine.ip_address or '' }}">
+        </div>
+        <div>
+          <label for="gateway">Gateway</label>
+          <input id="gateway" name="gateway" type="text" value="{{ machine.gateway or '' }}">
+        </div>
+        <div>
+          <label for="dns">DNS</label>
+          <input id="dns" name="dns" type="text" value="{{ machine.dns or '' }}">
+        </div>
+        <div>
+          <label for="os_type">Famille OS</label>
+          <select id="os_type" name="os_type" required>
+            {% for item in os_types %}
+              <option value="{{ item }}" {% if machine.os_type.value == item %}selected{% endif %}>{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="os_variant">OS</label>
+          <select id="os_variant" name="os_variant" data-current="{{ machine.os_variant or '' }}" required></select>
+        </div>
+        <div>
+          <label for="access_type">Type d'accès futur</label>
+          <select id="access_type" name="access_type" required>
+            {% for item in access_types %}
+              <option value="{{ item }}" {% if machine.access_type.value == item %}selected{% endif %}>{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="username">Utilisateur VM</label>
+          <input id="username" name="username" type="text" value="{{ machine.username }}" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="password">Nouveau mot de passe VM</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" placeholder="laisser vide pour ne pas changer">
+        </div>
+        {% if not machine.is_template %}
+          <div class="full">
+            <label>
+              <input name="is_template_candidate" type="checkbox" value="1" style="width: auto; min-height: auto; margin-right: 8px;" {% if machine.is_template_candidate %}checked{% endif %}>
+              Préparer cette VM comme futur template
+            </label>
+          </div>
+        {% endif %}
+      </div>
+      <div style="margin-top: 20px;">
+        <button type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </section>
+  <script>
+    const osVariants = {{ os_variants | tojson }};
+    const osTypeSelect = document.getElementById("os_type");
+    const osVariantSelect = document.getElementById("os_variant");
+
+    function refreshOsVariants() {
+      const current = osVariantSelect.dataset.current;
+      const variants = osVariants[osTypeSelect.value] || [];
+      osVariantSelect.replaceChildren(...variants.map((variant) => {
+        const option = document.createElement("option");
+        option.value = variant;
+        option.textContent = variant;
+        option.selected = variant === current;
+        return option;
+      }));
+      if (!osVariantSelect.value && variants.length) {
+        osVariantSelect.value = variants[0];
+      }
+    }
+
+    osTypeSelect.addEventListener("change", () => {
+      osVariantSelect.dataset.current = "";
+      refreshOsVariants();
+    });
+    refreshOsVariants();
+  </script>
+{% endblock %}

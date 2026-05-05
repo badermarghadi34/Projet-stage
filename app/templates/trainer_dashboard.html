@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Dashboard formateur - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>Dashboard formateur</h1>
+      <p class="muted">Gestion des labs et création de VM depuis template.</p>
+    </div>
+    <a class="button" href="/trainer/labs/new">Créer un lab</a>
+  </div>
+  <div class="grid cards">
+    <section class="panel">
+      <h2>Labs</h2>
+      <p class="muted">Créez un lab, puis ajoutez des VM depuis un template ESXi existant.</p>
+      <a class="link-button" href="/trainer/labs">Voir les labs</a>
+    </section>
+    <section class="panel">
+      <h2>Providers</h2>
+      <p class="muted">Ajoutez un provider ESXi, puis testez la connexion depuis sa page détail.</p>
+      <a class="link-button" href="/trainer/providers">Voir les providers</a>
+    </section>
+  </div>
+{% endblock %}

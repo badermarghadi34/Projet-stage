@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Dashboard stagiaire - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>Dashboard stagiaire</h1>
+      <p class="muted">Labs et machines qui vous sont assignés.</p>
+    </div>
+    <a class="button" href="/student/labs">Voir mes labs</a>
+  </div>
+  <section class="panel">
+    <h2>Mes labs</h2>
+    {% if labs %}
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Description</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lab in labs %}
+              <tr>
+                <td>{{ lab.name }}</td>
+                <td>{{ lab.description or "-" }}</td>
+                <td><a href="/student/lab/{{ lab.id }}">Ouvrir</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Aucun lab assigné pour le moment.</p>
+    {% endif %}
+  </section>
+{% endblock %}

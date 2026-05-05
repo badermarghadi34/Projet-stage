@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ lab.name }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>{{ lab.name }}</h1>
+      <p class="muted">{{ lab.description or "Aucune description." }}</p>
+    </div>
+    <div>
+      <a class="button" href="/trainer/labs/{{ lab.id }}/machines/new">Créer une VM</a>
+      <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/delete" onsubmit="return confirm('Supprimer ce lab et ses VM enregistrées ?');">
+        <button class="secondary" type="submit">Supprimer</button>
+      </form>
+      <a class="button secondary" href="/trainer/labs">Retour</a>
+    </div>
+  </div>
+  {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <section class="panel">
+    <h2>Machines</h2>
+    {% if machines %}
+      <table>
+        <thead>
+          <tr>
+            <th>Nom</th>
+            <th>Statut</th>
+            <th>IP</th>
+            <th>OS</th>
+            <th>Accès</th>
+            <th>Mode</th>
+            <th>Template</th>
+            <th>Erreur</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for machine in machines %}
+            {% set provider = providers_by_id.get(machine.provider_id) %}
+            <tr>
+              <td>{{ machine.name }}</td>
+              <td>
+                {% if machine.status.value == "running" %}
+                  <span class="status success">running</span>
+                {% elif machine.status.value == "error" %}
+                  <span class="status failed">error</span>
+                {% else %}
+                  <span class="status unknown">creating</span>
+                {% endif %}
+              </td>
+              <td>{{ machine.ip_address or "-" }}</td>
+              <td>{{ machine.os_variant or machine.os_type.value }}</td>
+              <td>{{ machine.access_type.value }}</td>
+              <td>{{ machine.creation_mode }}</td>
+              <td>
+                {% if machine.is_template %}
+                  <span class="status success">template</span>
+                {% elif machine.is_template_candidate %}
+                  <span class="status unknown">à convertir</span>
+                {% else %}
+                  {{ machine.template_name or "-" }}
+                {% endif %}
+              </td>
+              <td>{{ "-" if machine.last_error and machine.last_error.isdigit() else machine.last_error or "-" }}</td>
+              <td>
+                <a class="button secondary" href="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/edit">Modifier</a>
+                {% if machine.is_template_candidate and not machine.is_template %}
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/mark-template">
+                    <button class="secondary" type="submit">Template</button>
+                  </form>
+                {% endif %}
+                {% if machine.ip_address and not machine.is_template %}
+                  {% if provider and provider.type.value == "esxi" %}
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/prepare-access">
+                    <button class="secondary" type="submit">Préparer accès</button>
+                  </form>
+                  {% endif %}
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/sync-guacamole">
+                    <button class="secondary" type="submit">Guacamole</button>
+                  </form>
+                {% endif %}
+                {% if not machine.is_template %}
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/delete" onsubmit="return confirm('Supprimer cette VM sur ESXi et dans le site ?');">
+                    <button class="secondary" type="submit">Supprimer</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">Aucune VM dans ce lab.</p>
+    {% endif %}
+  </section>
+  <section class="panel" style="margin-top: 18px;">
+    <h2>Stagiaires assignés</h2>
+    {% if students %}
+      <form method="post" action="/trainer/labs/{{ lab.id }}/students" class="form-grid" style="align-items: end;">
+        <div>
+          <label for="user_id">Stagiaire</label>
+          <select id="user_id" name="user_id" required>
+            {% for student in students %}
+              <option value="{{ student.id }}">{{ student.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <button type="submit">Assigner</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="muted">Aucun stagiaire en base.</p>
+    {% endif %}
+  </section>
+{% endblock %}

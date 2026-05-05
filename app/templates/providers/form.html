@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ "Modifier " ~ provider.name if provider else "Ajouter un provider" }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>{{ "Modifier " ~ provider.name if provider else "Ajouter un provider" }}</h1>
+    <a class="button secondary" href="{{ "/trainer/providers/" ~ provider.id if provider else "/trainer/providers" }}">Retour</a>
+  </div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <section class="panel">
+    <form method="post" action="{{ "/trainer/providers/" ~ provider.id ~ "/edit" if provider else "/trainer/providers" }}">
+      <div class="form-grid">
+        <div>
+          <label for="name">Nom</label>
+          <input id="name" name="name" type="text" value="{{ provider.name if provider else '' }}" placeholder="ESXi Salle 1" required>
+        </div>
+        <div>
+          <label for="type">Type</label>
+          <select id="type" name="type" required>
+            {% for item in types %}
+              <option value="{{ item }}" {% if provider and provider.type.value == item %}selected{% endif %}>{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="custom_type">Type personnalisé</label>
+          <input id="custom_type" name="custom_type" type="text" value="{{ provider.custom_type or '' if provider else '' }}" placeholder="Par exemple : rstudio, nutanix, aws...">
+          <small class="muted">Remplis ceci uniquement si tu choisis le type <strong>other</strong>.</small>
+        </div>
+        <div>
+          <label for="host">Host</label>
+          <input id="host" name="host" type="text" value="{{ provider.host if provider else '' }}" placeholder="192.168.1.10" required>
+        </div>
+        <div>
+          <label for="port">Port</label>
+          <input id="port" name="port" type="number" min="1" max="65535" value="{{ provider.port if provider else 443 }}" required>
+        </div>
+        <div>
+          <label for="username">Utilisateur</label>
+          <input id="username" name="username" type="text" value="{{ provider.username if provider else '' }}" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="password">Mot de passe</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" {% if not provider %}required{% endif %} placeholder="{{ "laisser vide pour ne pas changer" if provider else "" }}">
+        </div>
+        <div>
+          <label for="datacenter">Datacenter</label>
+          <input id="datacenter" name="datacenter" type="text" value="{{ provider.datacenter or '' if provider else '' }}">
+        </div>
+        <div>
+          <label for="node">Node Proxmox</label>
+          <input id="node" name="node" type="text" value="{{ provider.node or '' if provider else '' }}">
+        </div>
+        <div>
+          <label for="api_token_id">API Token ID</label>
+          <input id="api_token_id" name="api_token_id" type="text" value="{{ provider.api_token_id or '' if provider else '' }}" placeholder="root@pam!tokenid">
+        </div>
+        <div>
+          <label for="api_token_secret">API Token Secret</label>
+          <input id="api_token_secret" name="api_token_secret" type="password" autocomplete="new-password" placeholder="{{ "laisser vide pour ne pas changer" if provider else "" }}">
+          <small class="muted">Optionnel pour Proxmox : utilise un token API à la place du mot de passe.</small>
+        </div>
+      </div>
+      <div style="margin-top: 20px;">
+        <button type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

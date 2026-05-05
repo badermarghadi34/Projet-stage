@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Labs - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Labs</h1>
+    <a class="button" href="/trainer/labs/new">Créer un lab</a>
+  </div>
+  {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  {% if labs %}
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Nom</th>
+            <th>Description</th>
+            <th>Créé par</th>
+            <th>Date</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lab in labs %}
+            <tr>
+              <td>{{ lab.name }}</td>
+              <td>{{ lab.description or "-" }}</td>
+              <td>{{ lab.owner_id }}</td>
+              <td>{{ lab.created_at }}</td>
+              <td><a href="/trainer/labs/{{ lab.id }}">Détail</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <section class="panel">
+      <p class="muted">Aucun lab pour le moment.</p>
+    </section>
+  {% endif %}
+{% endblock %}

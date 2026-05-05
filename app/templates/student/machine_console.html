@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Console {{ machine.name }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Console {{ machine.name }}</h1>
+    <a class="button secondary" href="/student/lab/{{ machine.lab_id }}">Retour</a>
+  </div>
+  <section class="panel">
+    {% if remote_access and remote_access.guacamole_connection_id %}
+      <div style="height: 76vh; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;">
+        <iframe src="/student/machine/{{ machine.id }}/console-frame" title="Console {{ machine.name }}" style="width: 100%; height: 100%; border: 0;"></iframe>
+      </div>
+    {% elif not machine.ip_address %}
+      <div class="alert error">IP manquante sur cette VM.</div>
+      <p class="muted">Le formateur doit modifier la VM, renseigner son IP, puis synchroniser Guacamole.</p>
+    {% else %}
+      <div class="alert error">Connexion Guacamole non disponible pour cette VM.</div>
+      <p class="muted">Vérifiez que la VM possède une IP, que Guacamole est démarré, et que la connexion a été créée.</p>
+    {% endif %}
+  </section>
+{% endblock %}

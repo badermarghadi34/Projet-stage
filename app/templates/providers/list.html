@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Providers - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Providers</h1>
+    <a class="button" href="/trainer/providers/new">Ajouter un provider</a>
+  </div>
+  {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  {% if providers %}
+    <table>
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Type</th>
+          <th>Hôte</th>
+          <th>Connexion serveur</th>
+          <th>Dernier test</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for provider in providers %}
+          <tr>
+            <td>{{ provider.name }}</td>
+            <td>
+              {% if provider.type.value == 'other' %}
+                {{ provider.custom_type or 'other' }}
+              {% else %}
+                {{ provider.type.value }}
+              {% endif %}
+            </td>
+            <td>{{ provider.host }}:{{ provider.port }}</td>
+            <td>
+              {% if provider.last_status %}
+                {% if provider.last_status.value == "success" %}
+                  <span class="status success">établie</span>
+                {% else %}
+                  <span class="status failed">non établie</span>
+                {% endif %}
+              {% else %}
+                <span class="status unknown">non testé</span>
+              {% endif %}
+            </td>
+            <td>{{ provider.last_checked_at or "Jamais" }}</td>
+            <td><a href="/trainer/providers/{{ provider.id }}">Détail</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <section class="panel">
+      <p class="muted">Aucun provider pour le moment.</p>
+    </section>
+  {% endif %}
+{% endblock %}

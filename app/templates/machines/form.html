@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Créer une VM - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Créer une VM</h1>
+    <a class="button secondary" href="/trainer/labs/{{ lab.id }}">Retour</a>
+  </div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  {% if not providers %}
+    <div class="alert error">Aucun provider connecté disponible. Testez un provider avant de créer une VM.</div>
+  {% endif %}
+  <section class="panel">
+    <form method="post" action="/trainer/labs/{{ lab.id }}/machines" enctype="multipart/form-data">
+      <div class="form-grid">
+        <div>
+          <label for="name">Nom VM</label>
+          <input id="name" name="name" type="text" placeholder="lab-linux-01" required>
+        </div>
+        <div>
+          <label for="provider_id">Provider</label>
+          <select id="provider_id" name="provider_id" required>
+            {% for provider in providers %}
+              <option value="{{ provider.id }}" data-type="{{ provider.type.value }}">{{ provider.name }} - {{ provider.host }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="creation_mode">Mode de création</label>
+          <select id="creation_mode" name="creation_mode" required>
+            {% for item in creation_modes %}
+              <option value="{{ item }}">{{ "Depuis template" if item == "template" else "Depuis ISO" }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="template_name">Template</label>
+          <input id="template_name" name="template_name" type="text" placeholder="tpl-debian-12">
+        </div>
+        <div>
+          <label for="iso_path">ISO datastore path</label>
+          <input id="iso_path" name="iso_path" type="text" placeholder="[datastore1] iso/debian-12.iso">
+        </div>
+        <div>
+          <label for="iso_upload_storage">Stockage ISO Proxmox</label>
+          <input id="iso_upload_storage" name="iso_upload_storage" type="text" value="local">
+        </div>
+        <div>
+          <label for="iso_file">Uploader ISO Proxmox</label>
+          <input id="iso_file" name="iso_file" type="file" accept=".iso,application/x-iso9660-image">
+        </div>
+        <div>
+          <label for="datastore">Datastore</label>
+          <input id="datastore" name="datastore" type="text" placeholder="datastore1" required>
+        </div>
+        <div>
+          <label for="network">Réseau</label>
+          <input id="network" name="network" type="text" value="VM Network" required>
+        </div>
+        <div>
+          <label for="cpu">CPU</label>
+          <input id="cpu" name="cpu" type="number" min="1" max="32" value="1" required>
+        </div>
+        <div>
+          <label for="ram_mb">RAM MB</label>
+          <input id="ram_mb" name="ram_mb" type="number" min="512" step="512" value="2048" required>
+        </div>
+        <div>
+          <label for="disk_gb">Disque GB</label>
+          <input id="disk_gb" name="disk_gb" type="number" min="5" step="1" value="20">
+        </div>
+        <div>
+          <label for="ip_address">IP</label>
+          <input id="ip_address" name="ip_address" type="text" placeholder="10.99.99.101">
+        </div>
+        <div>
+          <label for="gateway">Gateway</label>
+          <input id="gateway" name="gateway" type="text" placeholder="10.99.99.1">
+        </div>
+        <div>
+          <label for="dns">DNS</label>
+          <input id="dns" name="dns" type="text" placeholder="1.1.1.1, 8.8.8.8">
+        </div>
+        <div>
+          <label for="os_type">Famille OS</label>
+          <select id="os_type" name="os_type" required>
+            {% for item in os_types %}
+              <option value="{{ item }}">{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="os_variant">OS</label>
+          <select id="os_variant" name="os_variant" required></select>
+        </div>
+        <div>
+          <label for="access_type">Type d'accès futur</label>
+          <select id="access_type" name="access_type" required>
+            {% for item in access_types %}
+              <option value="{{ item }}">{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="username">Utilisateur VM</label>
+          <input id="username" name="username" type="text" autocomplete="off" required>
+        </div>
+        <div>
+          <label for="password">Mot de passe VM</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" required>
+        </div>
+        <div class="full">
+          <label>
+            <input name="is_template_candidate" type="checkbox" value="1" style="width: auto; min-height: auto; margin-right: 8px;">
+            Préparer cette VM comme futur template
+          </label>
+        </div>
+      </div>
+      <div style="margin-top: 20px;">
+        <button type="submit" {% if not providers %}disabled{% endif %}>Créer la VM</button>
+      </div>
+    </form>
+  </section>
+  <script>
+    const osVariants = {{ os_variants | tojson }};
+    const providerSelect = document.getElementById("provider_id");
+    const templateInput = document.getElementById("template_name");
+    const isoInput = document.getElementById("iso_path");
+    const isoUploadStorageInput = document.getElementById("iso_upload_storage");
+    const isoFileInput = document.getElementById("iso_file");
+    const datastoreInput = document.getElementById("datastore");
+    const networkInput = document.getElementById("network");
+    const osTypeSelect = document.getElementById("os_type");
+    const osVariantSelect = document.getElementById("os_variant");
+
+    function refreshOsVariants() {
+      const variants = osVariants[osTypeSelect.value] || [];
+      osVariantSelect.replaceChildren(...variants.map((variant) => {
+        const option = document.createElement("option");
+        option.value = variant;
+        option.textContent = variant;
+        return option;
+      }));
+    }
+
+    function refreshProviderDefaults() {
+      const selected = providerSelect.selectedOptions[0];
+      if (!selected || selected.dataset.type !== "proxmox") {
+        templateInput.placeholder = "tpl-debian-12";
+        isoInput.placeholder = "[datastore1] iso/debian-12.iso";
+        isoUploadStorageInput.value = "local";
+        isoUploadStorageInput.closest("div").style.display = "none";
+        isoFileInput.closest("div").style.display = "none";
+        datastoreInput.placeholder = "datastore1";
+        if (!networkInput.value || networkInput.value === "vmbr0") {
+          networkInput.value = "VM Network";
+        }
+        return;
+      }
+      templateInput.placeholder = "VMID du template Proxmox";
+      if (!templateInput.value) {
+        templateInput.value = "9000";
+      }
+      isoInput.placeholder = "local:iso/debian-12.iso";
+      isoUploadStorageInput.closest("div").style.display = "";
+      isoFileInput.closest("div").style.display = "";
+      datastoreInput.placeholder = "local-lvm";
+      if (!datastoreInput.value || datastoreInput.value === "datastore1") {
+        datastoreInput.value = "local-lvm";
+      }
+      if (!networkInput.value || networkInput.value === "VM Network") {
+        networkInput.value = "vmbr0";
+      }
+      const gatewayInput = document.getElementById("gateway");
+      const dnsInput = document.getElementById("dns");
+      if (!gatewayInput.value) {
+        gatewayInput.value = "10.99.1.1";
+      }
+      if (!dnsInput.value) {
+        dnsInput.value = "8.8.8.8";
+      }
+    }
+
+    providerSelect.addEventListener("change", refreshProviderDefaults);
+    osTypeSelect.addEventListener("change", refreshOsVariants);
+    refreshProviderDefaults();
+    refreshOsVariants();
+  </script>
+{% endblock %}

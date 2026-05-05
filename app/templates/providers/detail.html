@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ provider.name }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>{{ provider.name }}</h1>
+    <div>
+      <form class="inline" method="post" action="/trainer/providers/{{ provider.id }}/test">
+        <button type="submit">Tester la connexion</button>
+      </form>
+      <a class="button secondary" href="/trainer/providers/{{ provider.id }}/edit">Modifier</a>
+      <form class="inline" method="post" action="/trainer/providers/{{ provider.id }}/delete" onsubmit="return confirm('Supprimer ce provider ?');">
+        <button class="secondary" type="submit">Supprimer</button>
+      </form>
+      <a class="button secondary" href="/trainer/providers">Retour</a>
+    </div>
+  </div>
+  {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <section class="panel">
+    <dl>
+      <dt>Type</dt>
+      <dd>
+        {% if provider.type.value == 'other' %}
+          {{ provider.custom_type or 'other' }}
+        {% else %}
+          {{ provider.type.value }}
+        {% endif %}
+      </dd>
+      <dt>Host</dt>
+      <dd>{{ provider.host }}:{{ provider.port }}</dd>
+      <dt>Utilisateur</dt>
+      <dd>{{ provider.username }}</dd>
+      <dt>Mot de passe</dt>
+      <dd>********</dd>
+      <dt>Datacenter</dt>
+      <dd>{{ provider.datacenter or "-" }}</dd>
+      <dt>Node</dt>
+      <dd>{{ provider.node or "-" }}</dd>
+      <dt>API Token ID</dt>
+      <dd>{{ provider.api_token_id or "-" }}</dd>
+      <dt>API Token Secret</dt>
+      <dd>{% if provider.api_token_secret %}********{% else %}-{% endif %}</dd>
+      <dt>Connexion serveur</dt>
+      <dd>
+        {% if provider.last_status %}
+          {% if provider.last_status.value == "success" %}
+            <span class="status success">Connexion serveur établie</span>
+          {% else %}
+            <span class="status failed">Connexion serveur non établie</span>
+          {% endif %}
+        {% else %}
+          <span class="status unknown">Connexion serveur non testée</span>
+        {% endif %}
+      </dd>
+      <dt>Dernier test</dt>
+      <dd>{{ provider.last_checked_at or "Jamais" }}</dd>
+      {% if provider.last_error %}
+        <dt>Dernière erreur</dt>
+        <dd>{{ provider.last_error }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Créer un lab - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Créer un lab</h1>
+    <a class="button secondary" href="/trainer/labs">Retour</a>
+  </div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <section class="panel">
+    <form method="post" action="/trainer/labs">
+      <div class="form-grid">
+        <div class="full">
+          <label for="name">Nom</label>
+          <input id="name" name="name" type="text" placeholder="Lab Linux initiation" required>
+        </div>
+        <div class="full">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" placeholder="Objectif du lab, contexte, machines prévues..."></textarea>
+        </div>
+      </div>
+      <div style="margin-top: 20px;">
+        <button type="submit">Créer le lab</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}
