@@ -54,12 +54,13 @@ class GuacamoleClient:
             "parentIdentifier": "ROOT",
             "name": name,
             "protocol": protocol,
-            "parameters": {
-                "hostname": hostname,
-                "port": str(port),
-                "username": username,
-                "password": password,
-            },
+            "parameters": self._connection_parameters(
+                protocol=protocol,
+                hostname=hostname,
+                port=port,
+                username=username,
+                password=password,
+            ),
             "attributes": {
                 "max-connections": "",
                 "max-connections-per-user": "",
@@ -101,12 +102,13 @@ class GuacamoleClient:
             "parentIdentifier": "ROOT",
             "name": name,
             "protocol": protocol,
-            "parameters": {
-                "hostname": hostname,
-                "port": str(port),
-                "username": username,
-                "password": password,
-            },
+            "parameters": self._connection_parameters(
+                protocol=protocol,
+                hostname=hostname,
+                port=port,
+                username=username,
+                password=password,
+            ),
             "attributes": {},
         }
         url = f"{self.base_url}/session/data/{self.datasource}/connections/{connection_id}?token={token.message}"
@@ -150,6 +152,30 @@ class GuacamoleClient:
             return GuacamoleResult(False, f"Guacamole indisponible : {exc.reason}")
         except TimeoutError:
             return GuacamoleResult(False, "Guacamole ne répond pas dans le délai attendu.")
+
+    def _connection_parameters(
+        self,
+        *,
+        protocol: str,
+        hostname: str,
+        port: int,
+        username: str,
+        password: str,
+    ) -> dict[str, str]:
+        parameters = {
+            "hostname": hostname,
+            "port": str(port),
+            "username": username,
+            "password": password,
+        }
+        if protocol == "rdp":
+            parameters.update(
+                {
+                    "security": "nla",
+                    "ignore-cert": "true",
+                }
+            )
+        return parameters
 
 
 def encode_connection_id(connection_id: str, datasource: str = "mysql") -> str:

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models.ansible import LabApplication
 from app.models.lab import Lab
 from app.models.domain import Provider
 from app.models.user import LabUser, User, UserRole
@@ -80,6 +81,9 @@ def lab_detail(lab_id: int, request: Request, db: Session = Depends(get_db)) -> 
     assigned_student_ids = {
         item.user_id for item in db.scalars(select(LabUser).where(LabUser.lab_id == lab.id)).all()
     }
+    applications = db.scalars(
+        select(LabApplication).where(LabApplication.lab_id == lab.id).order_by(LabApplication.os_family, LabApplication.name)
+    ).all()
     return templates.TemplateResponse(
         "labs/detail.html",
         {
@@ -89,9 +93,72 @@ def lab_detail(lab_id: int, request: Request, db: Session = Depends(get_db)) -> 
             "providers_by_id": providers_by_id,
             "students": students,
             "assigned_student_ids": assigned_student_ids,
+            "applications": applications,
             **pop_flash(request),
         },
     )
+
+
+@router.post("/{lab_id}/applications")
+def add_lab_application(
+    lab_id: int,
+    request: Request,
+    name: str = Form(...),
+    os_family: str = Form("all"),
+    package_name: str = Form(...),
+    install_method: str = Form("package"),
+    notes: str | None = Form(None),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    redirect = require_trainer(request)
+    if redirect:
+        return redirect
+    lab = db.get(Lab, lab_id)
+    if lab is None:
+        request.session["flash_error"] = "Lab introuvable."
+        return RedirectResponse(url="/trainer/labs", status_code=303)
+
+    clean_name = name.strip()
+    clean_package = package_name.strip()
+    clean_os_family = os_family if os_family in {"all", "linux", "windows"} else "all"
+    clean_method = install_method if install_method in {"package", "apt", "chocolatey", "winget", "role", "command"} else "package"
+    if not clean_name or not clean_package:
+        request.session["flash_error"] = "Nom et paquet/commande Ansible sont obligatoires."
+        return RedirectResponse(url=f"/trainer/labs/{lab.id}", status_code=303)
+
+    db.add(
+        LabApplication(
+            lab_id=lab.id,
+            name=clean_name,
+            os_family=clean_os_family,
+            package_name=clean_package,
+            install_method=clean_method,
+            notes=(notes or "").strip() or None,
+        )
+    )
+    db.commit()
+    request.session["flash_message"] = "Application ajoutée au lab."
+    return RedirectResponse(url=f"/trainer/labs/{lab.id}", status_code=303)
+
+
+@router.post("/{lab_id}/applications/{application_id}/delete")
+def delete_lab_application(
+    lab_id: int,
+    application_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    redirect = require_trainer(request)
+    if redirect:
+        return redirect
+    application = db.get(LabApplication, application_id)
+    if application is None or application.lab_id != lab_id:
+        request.session["flash_error"] = "Application introuvable."
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+    db.delete(application)
+    db.commit()
+    request.session["flash_message"] = "Application retirée du lab."
+    return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
 
 
 @router.post("/{lab_id}/students")

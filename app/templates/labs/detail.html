@@ -93,6 +93,92 @@
     {% endif %}
   </section>
   <section class="panel" style="margin-top: 18px;">
+    <div class="toolbar" style="margin-bottom: 16px;">
+      <div>
+        <h2>Ansible</h2>
+        <p class="muted">Applications attendues pour les machines de ce lab.</p>
+      </div>
+    </div>
+    {% if applications %}
+      <div class="table-container" style="margin-bottom: 24px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Application</th>
+              <th>OS</th>
+              <th>Méthode</th>
+              <th>Paquet / rôle / commande</th>
+              <th>Notes</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for application in applications %}
+              <tr>
+                <td>{{ application.name }}</td>
+                <td>
+                  {% if application.os_family == "all" %}
+                    <span class="status unknown">tous</span>
+                  {% elif application.os_family == "linux" %}
+                    <span class="status success">linux</span>
+                  {% else %}
+                    <span class="status unknown">windows</span>
+                  {% endif %}
+                </td>
+                <td>{{ application.install_method }}</td>
+                <td>{{ application.package_name }}</td>
+                <td>{{ application.notes or "-" }}</td>
+                <td>
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/applications/{{ application.id }}/delete" onsubmit="return confirm('Retirer cette application du lab ?');">
+                    <button class="secondary" type="submit">Supprimer</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Aucune application Ansible définie pour ce lab.</p>
+    {% endif %}
+    <form method="post" action="/trainer/labs/{{ lab.id }}/applications" class="form-grid" style="align-items: end;">
+      <div>
+        <label for="app_name">Application</label>
+        <input id="app_name" name="name" type="text" placeholder="Docker, VS Code, Git..." required>
+      </div>
+      <div>
+        <label for="app_os_family">OS cible</label>
+        <select id="app_os_family" name="os_family" required>
+          <option value="all">Tous</option>
+          <option value="linux">Linux</option>
+          <option value="windows">Windows</option>
+        </select>
+      </div>
+      <div>
+        <label for="app_install_method">Méthode Ansible</label>
+        <select id="app_install_method" name="install_method" required>
+          <option value="package">package</option>
+          <option value="apt">apt</option>
+          <option value="chocolatey">chocolatey</option>
+          <option value="winget">winget</option>
+          <option value="role">role</option>
+          <option value="command">command</option>
+        </select>
+      </div>
+      <div>
+        <label for="app_package_name">Paquet / rôle / commande</label>
+        <input id="app_package_name" name="package_name" type="text" placeholder="git, docker.io, googlechrome, geerlingguy.docker..." required>
+      </div>
+      <div class="full">
+        <label for="app_notes">Notes</label>
+        <textarea id="app_notes" name="notes" placeholder="Exemple : requis pour l'exercice 2, à installer uniquement sur les machines Linux..."></textarea>
+      </div>
+      <div>
+        <button type="submit">Ajouter l'application</button>
+      </div>
+    </form>
+  </section>
+  <section class="panel" style="margin-top: 18px;">
     <h2>Stagiaires assignés</h2>
     {% if students %}
       <form method="post" action="/trainer/labs/{{ lab.id }}/students" class="form-grid" style="align-items: end;">

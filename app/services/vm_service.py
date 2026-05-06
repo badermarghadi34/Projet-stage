@@ -147,7 +147,21 @@ def delete_machine_record(db: Session, machine: Machine) -> None:
     db.commit()
 
 
-def delete_machine_from_esxi_and_db(db: Session, machine: Machine, provider: Provider) -> tuple[bool, str]:
+def delete_machine_from_provider_and_db(db: Session, machine: Machine, provider: Provider) -> tuple[bool, str]:
+    if provider.type == ProviderType.proxmox:
+        proxmox_identifier = machine.last_error if machine.last_error and machine.last_error.isdigit() else machine.name
+        result = proxmox_vm.destroy_vm(provider, proxmox_identifier)
+        if not result.success:
+            if "introuvable" in result.message.lower():
+                _delete_machine_local_records(db, machine)
+                return True, "VM absente sur Proxmox, entrée supprimée du site."
+            machine.status = MachineStatus.error
+            machine.last_error = result.message
+            db.commit()
+            return False, result.message
+        _delete_machine_local_records(db, machine)
+        return True, result.message
+
     result = destroy_vm(provider, machine.name)
     if not result.success:
         if result.message.startswith("VM ESXi introuvable"):

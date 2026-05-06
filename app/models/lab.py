@@ -24,3 +24,8 @@ class Lab(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    applications: Mapped[list["LabApplication"]] = relationship(
+        back_populates="lab",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )

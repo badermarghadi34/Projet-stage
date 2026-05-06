@@ -60,6 +60,9 @@
         <div>
           <label for="password">Nouveau mot de passe VM</label>
           <input id="password" name="password" type="password" autocomplete="new-password" placeholder="laisser vide pour ne pas changer">
+          <small class="muted" id="windows-password-hint" hidden>
+            Windows exige au moins 8 caractères avec majuscule, minuscule, chiffre et symbole. Exemple : Afpa1234!
+          </small>
         </div>
         {% if not machine.is_template %}
           <div class="full">
@@ -79,6 +82,8 @@
     const osVariants = {{ os_variants | tojson }};
     const osTypeSelect = document.getElementById("os_type");
     const osVariantSelect = document.getElementById("os_variant");
+    const passwordInput = document.getElementById("password");
+    const windowsPasswordHint = document.getElementById("windows-password-hint");
 
     function refreshOsVariants() {
       const current = osVariantSelect.dataset.current;
@@ -92,6 +97,21 @@
       }));
       if (!osVariantSelect.value && variants.length) {
         osVariantSelect.value = variants[0];
+      }
+      refreshWindowsPasswordHint();
+    }
+
+    function refreshWindowsPasswordHint() {
+      const isWindows = osTypeSelect.value === "windows";
+      windowsPasswordHint.hidden = !isWindows;
+      if (isWindows) {
+        passwordInput.minLength = 8;
+        passwordInput.pattern = "(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}|";
+        passwordInput.title = "Au moins 8 caractères avec majuscule, minuscule, chiffre et symbole. Exemple : Afpa1234!";
+      } else {
+        passwordInput.removeAttribute("minlength");
+        passwordInput.removeAttribute("pattern");
+        passwordInput.removeAttribute("title");
       }
     }
 

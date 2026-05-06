@@ -153,6 +153,39 @@ def mark_vm_as_template(provider: Provider, vmid: str) -> VMResult:
     return VMResult(True, f"VM Proxmox {clean_vmid} convertie en template.")
 
 
+def destroy_vm(provider: Provider, vmid_or_name: str) -> VMResult:
+    clean_identifier = (vmid_or_name or "").strip()
+    if not clean_identifier:
+        return VMResult(False, "VMID ou nom Proxmox manquant.")
+    if not clean_identifier.isdigit():
+        lookup_result = find_vmid_by_name(provider, clean_identifier)
+        if not lookup_result.success:
+            return VMResult(False, lookup_result.message)
+        clean_identifier = lookup_result.value
+
+    session_result = _connect(provider)
+    if not session_result.success:
+        return VMResult(False, session_result.message)
+    session = session_result.session
+    assert session is not None
+    node = _node(provider)
+
+    stop_result = _post(session, f"/nodes/{node}/qemu/{clean_identifier}/status/stop", {})
+    if stop_result.success and stop_result.value:
+        task_result = _wait_for_task(session, node, stop_result.value)
+        if not task_result.success and "already stopped" not in task_result.message.lower():
+            return VMResult(False, f"Arrêt Proxmox échoué : {task_result.message}")
+
+    delete_result = _delete(session, f"/nodes/{node}/qemu/{clean_identifier}", {"purge": 1, "destroy-unreferenced-disks": 1})
+    if not delete_result.success:
+        return VMResult(False, delete_result.message)
+    if delete_result.value:
+        task_result = _wait_for_task(session, node, delete_result.value)
+        if not task_result.success:
+            return task_result
+    return VMResult(True, f"VM Proxmox {clean_identifier} supprimée.")
+
+
 def find_vmid_by_name(provider: Provider, name: str) -> _ValueResult:
     clean_name = (name or "").strip()
     if not clean_name:
@@ -254,6 +287,13 @@ def _get(session: ProxmoxSession, path: str) -> _ValueResult:
 
 def _post(session: ProxmoxSession, path: str, payload: dict) -> _ValueResult:
     result = _request(session.base_url, path, method="POST", payload=payload, headers=session.headers)
+    if not result.success:
+        return result
+    return _ValueResult(True, result.message, str(json.loads(result.value).get("data") or ""))
+
+
+def _delete(session: ProxmoxSession, path: str, payload: dict | None = None) -> _ValueResult:
+    result = _request(session.base_url, path, method="DELETE", payload=payload, headers=session.headers)
     if not result.success:
         return result
     return _ValueResult(True, result.message, str(json.loads(result.value).get("data") or ""))

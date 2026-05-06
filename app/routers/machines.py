@@ -12,7 +12,7 @@ from app.routers.auth import require_trainer
 from app.services.vm_service import (
     convert_machine_to_template,
     create_vm,
-    delete_machine_from_esxi_and_db,
+    delete_machine_from_provider_and_db,
     prepare_machine_access,
     sync_remote_access,
     update_machine_metadata,
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/trainer/labs/{lab_id}/machines", tags=["machines"])
 templates = Jinja2Templates(directory="app/templates")
 OS_VARIANTS = {
     "linux": ["Debian 11", "Debian 12", "Debian 13", "Ubuntu 22.04", "Ubuntu 24.04", "Ubuntu"],
-    "windows": ["Windows 7", "Windows 8", "Windows 8.1", "Windows 10", "Windows 11"],
+    "windows": ["Windows Server 2025", "Windows Server 2022", "Windows Server 2019", "Windows 11", "Windows 10", "Windows 7"],
 }
 
 
@@ -94,6 +94,13 @@ def create_machine(
         return RedirectResponse(url=f"/trainer/labs/{lab.id}/machines/new", status_code=303)
     if provider.type not in (ProviderType.esxi, ProviderType.proxmox) or provider.last_status != ProviderStatus.success:
         request.session["flash_error"] = "Sélectionnez un provider connecté avant de créer une VM."
+        return RedirectResponse(url=f"/trainer/labs/{lab.id}/machines/new", status_code=303)
+    if os_type == OSType.windows and not _valid_windows_password(password):
+        request.session["flash_error"] = _windows_password_message()
+        return RedirectResponse(url=f"/trainer/labs/{lab.id}/machines/new", status_code=303)
+    duplicate = _find_machine_by_ip(db, ip_address)
+    if duplicate is not None:
+        request.session["flash_error"] = f"IP déjà utilisée par {duplicate.name}. Choisissez une autre IP."
         return RedirectResponse(url=f"/trainer/labs/{lab.id}/machines/new", status_code=303)
     if creation_mode == CreationMode.template and not (template_name or "").strip():
         request.session["flash_error"] = "Le nom du template est obligatoire pour créer depuis template."
@@ -206,6 +213,13 @@ def update_machine(
     if machine is None or machine.lab_id != lab_id:
         request.session["flash_error"] = "Machine introuvable."
         return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+    if os_type == OSType.windows and (password or "").strip() and not _valid_windows_password(password):
+        request.session["flash_error"] = _windows_password_message()
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+    duplicate = _find_machine_by_ip(db, ip_address, exclude_machine_id=machine.id)
+    if duplicate is not None:
+        request.session["flash_error"] = f"IP déjà utilisée par {duplicate.name}. Choisissez une autre IP."
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
     update_machine_metadata(
         db,
         machine,
@@ -228,6 +242,38 @@ def _clean_os_variant(os_type: OSType, os_variant: str | None) -> str | None:
     if value in OS_VARIANTS[os_type.value]:
         return value
     return OS_VARIANTS[os_type.value][0]
+
+
+def _find_machine_by_ip(db: Session, ip_address: str | None, exclude_machine_id: int | None = None) -> Machine | None:
+    normalized = _normalize_ip(ip_address)
+    if not normalized:
+        return None
+    machines = db.scalars(select(Machine).where(Machine.ip_address.is_not(None))).all()
+    for machine in machines:
+        if exclude_machine_id is not None and machine.id == exclude_machine_id:
+            continue
+        if _normalize_ip(machine.ip_address) == normalized:
+            return machine
+    return None
+
+
+def _normalize_ip(ip_address: str | None) -> str:
+    return (ip_address or "").strip().split("/", 1)[0]
+
+
+def _valid_windows_password(password: str | None) -> bool:
+    value = password or ""
+    return (
+        len(value) >= 8
+        and any(character.islower() for character in value)
+        and any(character.isupper() for character in value)
+        and any(character.isdigit() for character in value)
+        and any(not character.isalnum() for character in value)
+    )
+
+
+def _windows_password_message() -> str:
+    return "Mot de passe Windows trop faible : utilisez au moins 8 caractères avec majuscule, minuscule, chiffre et symbole. Exemple : Afpa1234!"
 
 
 def _connected_vm_providers(db: Session) -> list[Provider]:
@@ -262,7 +308,7 @@ def delete_machine(
     if provider is None:
         request.session["flash_error"] = "Provider introuvable."
         return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
-    success, message = delete_machine_from_esxi_and_db(db, machine, provider)
+    success, message = delete_machine_from_provider_and_db(db, machine, provider)
     if success:
         request.session["flash_message"] = message
     else:

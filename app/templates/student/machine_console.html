@@ -1,14 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Console {{ machine.name }} - OPENLABS{% endblock %}
 {% block content %}
-  <div class="toolbar">
-    <h1>Console {{ machine.name }}</h1>
-    <a class="button secondary" href="/student/lab/{{ machine.lab_id }}">Retour</a>
-  </div>
-  <section class="panel">
+  <div class="console-page">
+    <header class="console-header">
+      <div>
+        <span class="console-kicker">{{ lab.name if lab else "Lab" }}</span>
+        <h1>{{ machine.name }}</h1>
+      </div>
+      <div class="console-actions">
+        <a class="button secondary" href="/student/lab/{{ machine.lab_id }}">Retour au lab</a>
+      </div>
+    </header>
+
     {% if remote_access and remote_access.guacamole_connection_id %}
-      <div style="height: 76vh; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;">
-        <iframe src="/student/machine/{{ machine.id }}/console-frame" title="Console {{ machine.name }}" style="width: 100%; height: 100%; border: 0;"></iframe>
+      <div class="console-shell">
+        <main class="console-stage">
+          <iframe src="/student/machine/{{ machine.id }}/console-frame" title="Console {{ machine.name }}"></iframe>
+        </main>
+        <aside class="console-side">
+          <section>
+            <h2>Instructions</h2>
+            <div class="instruction-text">{{ lab.description or "Aucune instruction pour ce lab." }}</div>
+          </section>
+          <section>
+            <h2>Applications</h2>
+            {% if applications %}
+              <ul class="console-apps">
+                {% for application in applications %}
+                  {% if application.os_family in ["all", machine.os_type.value] %}
+                    <li>
+                      <strong>{{ application.name }}</strong>
+                      <span>{{ application.notes or application.package_name }}</span>
+                    </li>
+                  {% endif %}
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted">Aucune application spécifique pour ce lab.</p>
+            {% endif %}
+          </section>
+          <section class="console-meta">
+            <h2>Machine</h2>
+            <dl>
+              <dt>IP</dt>
+              <dd>{{ machine.ip_address or "-" }}</dd>
+              <dt>OS</dt>
+              <dd>{{ machine.os_variant or machine.os_type.value }}</dd>
+              <dt>Accès</dt>
+              <dd>{{ remote_access.protocol.value }}</dd>
+            </dl>
+          </section>
+        </aside>
       </div>
     {% elif not machine.ip_address %}
       <div class="alert error">IP manquante sur cette VM.</div>
@@ -17,5 +59,126 @@
       <div class="alert error">Connexion Guacamole non disponible pour cette VM.</div>
       <p class="muted">Vérifiez que la VM possède une IP, que Guacamole est démarré, et que la connexion a été créée.</p>
     {% endif %}
-  </section>
+  </div>
+
+  <style>
+    .console-page {
+      width: min(1680px, calc(100vw - 56px));
+      margin: -10px auto 0;
+    }
+    .console-header {
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+    .console-kicker {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--brand-strong);
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .console-header h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+    .console-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .console-shell {
+      height: calc(100vh - 194px);
+      min-height: 640px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .console-stage {
+      min-width: 0;
+      min-height: 0;
+      background: #020617;
+    }
+    .console-stage iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000;
+    }
+    .console-side {
+      min-width: 0;
+      overflow: auto;
+      border-left: 1px solid var(--line);
+      background: rgba(10, 18, 34, 0.78);
+    }
+    .console-side section {
+      padding: 22px;
+      border-bottom: 1px solid rgba(82, 116, 166, 0.18);
+    }
+    .console-side h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+    .instruction-text {
+      white-space: pre-wrap;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .console-meta dl {
+      grid-template-columns: 90px 1fr;
+      gap: 10px 12px;
+      margin: 0;
+    }
+    .console-apps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 12px;
+    }
+    .console-apps li {
+      padding: 12px;
+      border: 1px solid rgba(82, 116, 166, 0.18);
+      border-radius: 8px;
+      background: rgba(12, 23, 44, 0.72);
+    }
+    .console-apps strong,
+    .console-apps span {
+      display: block;
+    }
+    .console-apps span {
+      margin-top: 4px;
+      color: var(--muted);
+    }
+    @media (max-width: 980px) {
+      .console-page {
+        width: min(100%, calc(100vw - 20px));
+      }
+      .console-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .console-shell {
+        height: auto;
+        min-height: 0;
+        grid-template-columns: 1fr;
+      }
+      .console-stage {
+        height: 68vh;
+      }
+      .console-side {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+    }
+  </style>
 {% endblock %}

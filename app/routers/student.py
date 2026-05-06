@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models.ansible import LabApplication
 from app.models.lab import Lab
 from app.models.machine import Machine
 from app.models.remote_access import RemoteAccess
@@ -50,6 +51,9 @@ def lab_detail(lab_id: int, request: Request, db: Session = Depends(get_db)) -> 
     remote_accesses = {
         item.machine_id: item for item in db.scalars(select(RemoteAccess).where(RemoteAccess.machine_id.in_([m.id for m in machines]))).all()
     } if machines else {}
+    applications = db.scalars(
+        select(LabApplication).where(LabApplication.lab_id == lab_id).order_by(LabApplication.os_family, LabApplication.name)
+    ).all()
     return templates.TemplateResponse(
         "student/lab_detail.html",
         {
@@ -57,6 +61,7 @@ def lab_detail(lab_id: int, request: Request, db: Session = Depends(get_db)) -> 
             "lab": lab,
             "machines": machines,
             "remote_accesses": remote_accesses,
+            "applications": applications,
         },
     )
 
@@ -103,13 +108,21 @@ def console_page(machine_id: int, request: Request, db: Session = Depends(get_db
     machine = db.get(Machine, machine_id)
     if machine is None or not _student_has_lab(db, _student_id(request), machine.lab_id):
         return RedirectResponse(url="/student/labs", status_code=303)
+    lab = db.get(Lab, machine.lab_id)
+    applications = db.scalars(
+        select(LabApplication)
+        .where(LabApplication.lab_id == machine.lab_id)
+        .order_by(LabApplication.os_family, LabApplication.name)
+    ).all()
     remote_access = db.scalar(select(RemoteAccess).where(RemoteAccess.machine_id == machine.id))
     return templates.TemplateResponse(
         "student/machine_console.html",
         {
             "request": request,
+            "lab": lab,
             "machine": machine,
             "remote_access": remote_access,
+            "applications": applications,
         },
     )
 

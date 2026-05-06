@@ -3,7 +3,7 @@ from app.models import domain  # noqa: F401
 from sqlalchemy import inspect, select, text
 
 from app.core.config import settings
-from app.models import lab, machine, remote_access, user  # noqa: F401
+from app.models import ansible, lab, machine, remote_access, user  # noqa: F401
 from app.models.user import LabUser, User, UserRole
 from app.db.session import SessionLocal
 

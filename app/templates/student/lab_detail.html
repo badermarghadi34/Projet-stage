@@ -31,7 +31,7 @@
               <td>{{ remote.protocol.value if remote else machine.access_type.value }}</td>
               <td>
                 {% if remote and remote.guacamole_connection_id %}
-                  <button type="button" onclick="openConsole('console-{{ machine.id }}')">Ouvrir la console</button>
+                  <a class="button" href="/student/machine/{{ machine.id }}/console-page" target="_blank" rel="noopener">Ouvrir la console</a>
                 {% elif not machine.ip_address %}
                   <span class="status failed">IP manquante</span>
                 {% else %}
@@ -42,126 +42,33 @@
           {% endfor %}
         </tbody>
       </table>
-      {% for machine in machines %}
-        {% set remote = remote_accesses.get(machine.id) %}
-        {% if remote and remote.guacamole_connection_id %}
-          <div class="console-modal" id="console-{{ machine.id }}" aria-hidden="true">
-            <div class="console-window">
-              <div class="console-bar">
-                <strong>{{ machine.name }}</strong>
-                <button class="secondary" type="button" onclick="closeConsole('console-{{ machine.id }}')">Fermer</button>
-              </div>
-              <div class="console-layout">
-                <iframe data-src="/student/machine/{{ machine.id }}/console-frame" title="Console {{ machine.name }}"></iframe>
-                <aside class="console-instructions">
-                  <h2>Instructions</h2>
-                  <div class="instruction-text">{{ lab.description or "Aucune instruction pour ce lab." }}</div>
-                </aside>
-              </div>
-            </div>
-          </div>
-        {% endif %}
-      {% endfor %}
     {% else %}
       <p class="muted">Aucune machine assignée dans ce lab.</p>
     {% endif %}
   </section>
-  <style>
-    .console-modal {
-      position: fixed;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: rgba(15, 23, 42, 0.58);
-      z-index: 50;
-    }
-    .console-modal.open { display: flex; }
-    .console-window {
-      width: min(1440px, 100%);
-      height: min(820px, calc(100vh - 48px));
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .console-bar {
-      min-height: 54px;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .console-layout {
-      min-height: 0;
-      flex: 1;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    }
-    .console-layout iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      min-height: 0;
-      background: #000;
-    }
-    .console-instructions {
-      min-width: 0;
-      padding: 18px;
-      border-left: 1px solid var(--line);
-      overflow: auto;
-      background: rgba(15, 23, 42, 0.34);
-    }
-    .console-instructions h2 {
-      margin-top: 0;
-      margin-bottom: 12px;
-      font-size: 18px;
-    }
-    .instruction-text {
-      white-space: pre-wrap;
-      color: var(--muted);
-      line-height: 1.55;
-    }
-    @media (max-width: 900px) {
-      .console-modal {
-        padding: 10px;
-      }
-      .console-window {
-        height: calc(100vh - 20px);
-      }
-      .console-layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(0, 1fr) minmax(180px, 34vh);
-      }
-      .console-instructions {
-        border-left: 0;
-        border-top: 1px solid var(--line);
-      }
-    }
-  </style>
-  <script>
-    function openConsole(id) {
-      const modal = document.getElementById(id);
-      if (modal) {
-        const iframe = modal.querySelector('iframe[data-src]');
-        if (iframe && !iframe.src) {
-          iframe.src = iframe.dataset.src;
-        }
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
-      }
-    }
-    function closeConsole(id) {
-      const modal = document.getElementById(id);
-      if (modal) {
-        modal.classList.remove('open');
-        modal.setAttribute('aria-hidden', 'true');
-      }
-    }
-  </script>
+  <section class="panel" style="margin-top: 18px;">
+    <h2>Applications du lab</h2>
+    {% if applications %}
+      <table>
+        <thead>
+          <tr>
+            <th>Application</th>
+            <th>OS</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for application in applications %}
+            <tr>
+              <td>{{ application.name }}</td>
+              <td>{{ "Tous" if application.os_family == "all" else application.os_family }}</td>
+              <td>{{ application.notes or "-" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">Aucune application spécifique pour ce lab.</p>
+    {% endif %}
+  </section>
 {% endblock %}
