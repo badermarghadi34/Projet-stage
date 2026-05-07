@@ -14,6 +14,34 @@
 
     {% if remote_access and remote_access.guacamole_connection_id %}
       <div class="console-shell">
+        <aside class="console-switch">
+          <section class="machine-switcher">
+            <h2>Machines</h2>
+            {% if machines %}
+              <nav class="machine-switch-list" aria-label="Changer de machine">
+                {% for lab_machine in machines %}
+                  {% set switch_remote = remote_accesses.get(lab_machine.id) %}
+                  <a
+                    class="machine-switch-item {{ 'active' if lab_machine.id == machine.id else '' }} {{ 'disabled' if not switch_remote or not switch_remote.guacamole_connection_id else '' }}"
+                    href="/student/machine/{{ lab_machine.id }}/console-page"
+                    aria-current="{{ 'page' if lab_machine.id == machine.id else 'false' }}"
+                  >
+                    <span class="machine-switch-main">
+                      <strong>{{ lab_machine.name }}</strong>
+                      <small>{{ lab_machine.ip_address or "IP manquante" }}</small>
+                    </span>
+                    <span class="machine-switch-meta">
+                      <span class="machine-os">{{ lab_machine.os_variant or lab_machine.os_type.value }}</span>
+                      <span class="machine-state {{ lab_machine.status.value }}">{{ lab_machine.status.value }}</span>
+                    </span>
+                  </a>
+                {% endfor %}
+              </nav>
+            {% else %}
+              <p class="muted">Aucune autre machine dans ce lab.</p>
+            {% endif %}
+          </section>
+        </aside>
         <main class="console-stage">
           <iframe src="/student/machine/{{ machine.id }}/console-frame" title="Console {{ machine.name }}"></iframe>
         </main>
@@ -27,7 +55,7 @@
             {% if applications %}
               <ul class="console-apps">
                 {% for application in applications %}
-                  {% if application.os_family in ["all", machine.os_type.value] %}
+                  {% if application.os_family in ["all", machine.os_type.value] and (not application.target_machine_id or application.target_machine_id == machine.id) %}
                     <li>
                       <strong>{{ application.name }}</strong>
                       <span>{{ application.notes or application.package_name }}</span>
@@ -95,7 +123,7 @@
       height: calc(100vh - 194px);
       min-height: 640px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-columns: 300px minmax(0, 1fr) 340px;
       overflow: hidden;
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -114,16 +142,99 @@
       display: block;
       background: #000;
     }
+    .console-switch,
     .console-side {
       min-width: 0;
       overflow: auto;
-      border-left: 1px solid var(--line);
       background: rgba(10, 18, 34, 0.78);
     }
+    .console-switch {
+      border-right: 1px solid var(--line);
+    }
+    .console-side {
+      border-left: 1px solid var(--line);
+    }
+    .console-switch section,
     .console-side section {
       padding: 22px;
       border-bottom: 1px solid rgba(82, 116, 166, 0.18);
     }
+    .machine-switcher {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: rgba(10, 18, 34, 0.96);
+      backdrop-filter: blur(14px);
+    }
+    .machine-switch-list {
+      display: grid;
+      gap: 10px;
+    }
+    .machine-switch-item {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      color: var(--text);
+      text-decoration: none;
+      border: 1px solid rgba(82, 116, 166, 0.22);
+      border-radius: 8px;
+      background: rgba(12, 23, 44, 0.76);
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+    .machine-switch-item:hover {
+      transform: translateY(-1px);
+      border-color: rgba(34, 211, 238, 0.48);
+      background: rgba(15, 31, 58, 0.95);
+    }
+    .machine-switch-item.active {
+      border-color: rgba(34, 211, 238, 0.72);
+      box-shadow: inset 3px 0 0 var(--brand-strong);
+    }
+    .machine-switch-item.disabled {
+      opacity: 0.72;
+    }
+    .machine-switch-main,
+    .machine-switch-meta {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .machine-switch-main strong,
+    .machine-switch-main small,
+    .machine-os {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .machine-switch-main small,
+    .machine-os {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .machine-state {
+      flex: 0 0 auto;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fbbf24;
+      background: rgba(251, 146, 60, 0.16);
+    }
+    .machine-state.running {
+      color: #22c55e;
+      background: rgba(34, 197, 94, 0.16);
+    }
+    .machine-state.error {
+      color: #fb923c;
+      background: rgba(251, 146, 60, 0.16);
+    }
+    .machine-state.creating {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .console-switch h2,
     .console-side h2 {
       margin: 0 0 14px;
       font-size: 18px;
@@ -171,6 +282,10 @@
         height: auto;
         min-height: 0;
         grid-template-columns: 1fr;
+      }
+      .console-switch {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
       }
       .console-stage {
         height: 68vh;

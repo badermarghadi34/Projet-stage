@@ -293,7 +293,10 @@ def _post(session: ProxmoxSession, path: str, payload: dict) -> _ValueResult:
 
 
 def _delete(session: ProxmoxSession, path: str, payload: dict | None = None) -> _ValueResult:
-    result = _request(session.base_url, path, method="DELETE", payload=payload, headers=session.headers)
+    if payload:
+        separator = "&" if "?" in path else "?"
+        path = f"{path}{separator}{urlencode(payload)}"
+    result = _request(session.base_url, path, method="DELETE", payload=None, headers=session.headers)
     if not result.success:
         return result
     return _ValueResult(True, result.message, str(json.loads(result.value).get("data") or ""))

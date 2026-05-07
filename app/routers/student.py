@@ -109,6 +109,13 @@ def console_page(machine_id: int, request: Request, db: Session = Depends(get_db
     if machine is None or not _student_has_lab(db, _student_id(request), machine.lab_id):
         return RedirectResponse(url="/student/labs", status_code=303)
     lab = db.get(Lab, machine.lab_id)
+    machines = db.scalars(select(Machine).where(Machine.lab_id == machine.lab_id).order_by(Machine.name)).all()
+    remote_accesses = {
+        item.machine_id: item
+        for item in db.scalars(
+            select(RemoteAccess).where(RemoteAccess.machine_id.in_([item.id for item in machines]))
+        ).all()
+    } if machines else {}
     applications = db.scalars(
         select(LabApplication)
         .where(LabApplication.lab_id == machine.lab_id)
@@ -121,7 +128,9 @@ def console_page(machine_id: int, request: Request, db: Session = Depends(get_db
             "request": request,
             "lab": lab,
             "machine": machine,
+            "machines": machines,
             "remote_access": remote_access,
+            "remote_accesses": remote_accesses,
             "applications": applications,
         },
     )

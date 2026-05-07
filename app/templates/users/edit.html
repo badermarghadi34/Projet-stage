@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Modifier {{ user.username }} - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>Modifier {{ user.username }}</h1>
+      <p class="muted">Rôle, mot de passe et accès aux labs.</p>
+    </div>
+    <a class="button secondary" href="/trainer/users">Retour</a>
+  </div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+
+  <section class="panel">
+    <form method="post" action="/trainer/users/{{ user.id }}/edit" class="form-grid">
+      <div>
+        <label for="username">Utilisateur</label>
+        <input id="username" name="username" type="text" value="{{ user.username }}" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="password">Nouveau mot de passe</label>
+        <input id="password" name="password" type="text" autocomplete="new-password" placeholder="laisser vide pour ne pas changer">
+      </div>
+      <div>
+        <label for="role">Rôle</label>
+        <select id="role" name="role" required>
+          <option value="student" {% if user.role.value == "student" %}selected{% endif %}>Stagiaire</option>
+          <option value="trainer" {% if user.role.value == "trainer" %}selected{% endif %}>Formateur</option>
+        </select>
+      </div>
+      <div class="full" id="lab-assignment-block">
+        <label>Labs accessibles</label>
+        {% if labs %}
+          <div class="checkbox-grid">
+            {% for lab in labs %}
+              <label class="check-row">
+                <input name="lab_ids" type="checkbox" value="{{ lab.id }}" {% if lab.id in assigned_lab_ids %}checked{% endif %}>
+                <span>{{ lab.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">Aucun lab à assigner pour le moment.</p>
+        {% endif %}
+      </div>
+      <div>
+        <button type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </section>
+
+  <style>
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(82, 116, 166, 0.18);
+      border-radius: 8px;
+      background: rgba(12, 23, 44, 0.66);
+    }
+    .check-row input {
+      width: auto;
+      min-height: auto;
+    }
+  </style>
+  <script>
+    const roleSelect = document.getElementById("role");
+    const labAssignmentBlock = document.getElementById("lab-assignment-block");
+
+    function refreshRoleVisibility() {
+      labAssignmentBlock.style.display = roleSelect.value === "student" ? "" : "none";
+    }
+
+    roleSelect.addEventListener("change", refreshRoleVisibility);
+    refreshRoleVisibility();
+  </script>
+{% endblock %}

@@ -79,7 +79,7 @@
                   </form>
                 {% endif %}
                 {% if not machine.is_template %}
-                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/delete" onsubmit="return confirm('Supprimer cette VM sur ESXi et dans le site ?');">
+                  <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/delete" onsubmit="return confirm('Supprimer cette VM chez le provider et dans le site ?');">
                     <button class="secondary" type="submit">Supprimer</button>
                   </form>
                 {% endif %}
@@ -98,6 +98,9 @@
         <h2>Ansible</h2>
         <p class="muted">Applications attendues pour les machines de ce lab.</p>
       </div>
+      <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/ansible/deploy" onsubmit="return confirm('Déployer les applications Ansible sur les VM démarrées du lab ?');">
+        <button type="submit">Déployer Ansible</button>
+      </form>
     </div>
     {% if applications %}
       <div class="table-container" style="margin-bottom: 24px;">
@@ -106,6 +109,7 @@
             <tr>
               <th>Application</th>
               <th>OS</th>
+              <th>Machine cible</th>
               <th>Méthode</th>
               <th>Paquet / rôle / commande</th>
               <th>Notes</th>
@@ -123,6 +127,19 @@
                     <span class="status success">linux</span>
                   {% else %}
                     <span class="status unknown">windows</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if application.target_machine_id %}
+                    {% set target_machine = machines_by_id.get(application.target_machine_id) %}
+                    {% if target_machine %}
+                      {{ target_machine.name }}<br>
+                      <span class="muted">{{ target_machine.ip_address or "IP manquante" }}</span>
+                    {% else %}
+                      Machine supprimée
+                    {% endif %}
+                  {% else %}
+                    Toutes compatibles
                   {% endif %}
                 </td>
                 <td>{{ application.install_method }}</td>
@@ -152,6 +169,17 @@
           <option value="all">Tous</option>
           <option value="linux">Linux</option>
           <option value="windows">Windows</option>
+        </select>
+      </div>
+      <div>
+        <label for="app_target_machine_id">Machine cible</label>
+        <select id="app_target_machine_id" name="target_machine_id" required>
+          <option value="0">Toutes les machines compatibles</option>
+          {% for machine in machines %}
+            {% if not machine.is_template %}
+              <option value="{{ machine.id }}">{{ machine.name }} - {{ machine.ip_address or "IP manquante" }}</option>
+            {% endif %}
+          {% endfor %}
         </select>
       </div>
       <div>

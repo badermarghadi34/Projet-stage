@@ -54,6 +54,7 @@
           <tr>
             <th>Application</th>
             <th>OS</th>
+            <th>Cible</th>
             <th>Notes</th>
           </tr>
         </thead>
@@ -62,6 +63,7 @@
             <tr>
               <td>{{ application.name }}</td>
               <td>{{ "Tous" if application.os_family == "all" else application.os_family }}</td>
+              <td>{{ "Machine spécifique" if application.target_machine_id else "Toutes compatibles" }}</td>
               <td>{{ application.notes or "-" }}</td>
             </tr>
           {% endfor %}

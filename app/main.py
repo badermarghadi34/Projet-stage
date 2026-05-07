@@ -3,7 +3,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.core.config import settings
 from app.db.init_db import init_db
-from app.routers import auth, labs, machines, providers, student, trainer
+from app.routers import auth, labs, machines, providers, student, trainer, users
 
 
 def create_app() -> FastAPI:
@@ -18,6 +18,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(trainer.router)
     app.include_router(providers.router)
+    app.include_router(users.router)
     app.include_router(labs.router)
     app.include_router(machines.router)
     app.include_router(student.router)

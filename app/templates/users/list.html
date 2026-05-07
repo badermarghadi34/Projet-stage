@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs - OPENLABS{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <div>
+      <h1>Utilisateurs</h1>
+      <p class="muted">Comptes, rôles et accès aux labs.</p>
+    </div>
+    <a class="button secondary" href="/trainer">Retour</a>
+  </div>
+  {% if message %}<div class="alert success">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+
+  <section class="panel">
+    <h2>Créer un utilisateur</h2>
+    <form method="post" action="/trainer/users" class="form-grid" style="align-items: end;">
+      <div>
+        <label for="username">Utilisateur</label>
+        <input id="username" name="username" type="text" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="text" autocomplete="new-password" required>
+      </div>
+      <div>
+        <label for="role">Rôle</label>
+        <select id="role" name="role" required>
+          <option value="student">Stagiaire</option>
+          <option value="trainer">Formateur</option>
+        </select>
+      </div>
+      <div class="full" id="lab-assignment-block">
+        <label>Labs accessibles</label>
+        {% if labs %}
+          <div class="checkbox-grid">
+            {% for lab in labs %}
+              <label class="check-row">
+                <input name="lab_ids" type="checkbox" value="{{ lab.id }}">
+                <span>{{ lab.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">Aucun lab à assigner pour le moment.</p>
+        {% endif %}
+      </div>
+      <div>
+        <button type="submit">Créer</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel" style="margin-top: 18px;">
+    <h2>Comptes existants</h2>
+    {% if users %}
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Utilisateur</th>
+              <th>Rôle</th>
+              <th>Labs</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+              <tr>
+                <td>{{ user.username }}</td>
+                <td>
+                  {% if user.role.value == "trainer" %}
+                    <span class="status success">formateur</span>
+                  {% else %}
+                    <span class="status unknown">stagiaire</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% set assigned_labs = labs_by_user.get(user.id, []) %}
+                  {% if assigned_labs %}
+                    {{ assigned_labs | map(attribute="name") | join(", ") }}
+                  {% elif user.role.value == "trainer" %}
+                    Accès formateur
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td>
+                  <a class="button secondary" href="/trainer/users/{{ user.id }}/edit">Modifier</a>
+                  <form class="inline" method="post" action="/trainer/users/{{ user.id }}/delete" onsubmit="return confirm('Supprimer cet utilisateur ?');">
+                    <button class="secondary" type="submit">Supprimer</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">Aucun utilisateur en base.</p>
+    {% endif %}
+  </section>
+
+  <style>
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(82, 116, 166, 0.18);
+      border-radius: 8px;
+      background: rgba(12, 23, 44, 0.66);
+    }
+    .check-row input {
+      width: auto;
+      min-height: auto;
+    }
+  </style>
+  <script>
+    const roleSelect = document.getElementById("role");
+    const labAssignmentBlock = document.getElementById("lab-assignment-block");
+
+    function refreshRoleVisibility() {
+      labAssignmentBlock.style.display = roleSelect.value === "student" ? "" : "none";
+    }
+
+    roleSelect.addEventListener("change", refreshRoleVisibility);
+    refreshRoleVisibility();
+  </script>
+{% endblock %}

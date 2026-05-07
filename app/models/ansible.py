@@ -11,6 +11,7 @@ class LabApplication(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     lab_id: Mapped[int] = mapped_column(ForeignKey("labs.id", ondelete="CASCADE"), nullable=False, index=True)
+    target_machine_id: Mapped[int | None] = mapped_column(ForeignKey("machines.id", ondelete="SET NULL"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     os_family: Mapped[str] = mapped_column(String(32), nullable=False, default="all")
     package_name: Mapped[str] = mapped_column(String(255), nullable=False)

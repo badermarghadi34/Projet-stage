@@ -14,6 +14,7 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     _add_missing_machine_columns()
     _add_missing_provider_columns()
+    _add_missing_lab_application_columns()
     _seed_default_users()
 
 
@@ -47,6 +48,21 @@ def _add_missing_provider_columns() -> None:
         "custom_type": "ALTER TABLE providers ADD COLUMN custom_type VARCHAR(120)",
         "api_token_id": "ALTER TABLE providers ADD COLUMN api_token_id VARCHAR(255)",
         "api_token_secret": "ALTER TABLE providers ADD COLUMN api_token_secret TEXT",
+    }
+    with engine.begin() as connection:
+        for column_name, statement in migrations.items():
+            if column_name not in existing:
+                connection.execute(text(statement))
+
+
+def _add_missing_lab_application_columns() -> None:
+    inspector = inspect(engine)
+    if not inspector.has_table("lab_applications"):
+        return
+
+    existing = {column["name"] for column in inspector.get_columns("lab_applications")}
+    migrations = {
+        "target_machine_id": "ALTER TABLE lab_applications ADD COLUMN target_machine_id INTEGER",
     }
     with engine.begin() as connection:
         for column_name, statement in migrations.items():
