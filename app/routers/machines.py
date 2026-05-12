@@ -13,6 +13,7 @@ from app.services.vm_service import (
     convert_machine_to_template,
     create_vm,
     delete_machine_from_provider_and_db,
+    power_machine,
     prepare_machine_access,
     sync_remote_access,
     update_machine_metadata,
@@ -309,6 +310,38 @@ def delete_machine(
         request.session["flash_error"] = "Provider introuvable."
         return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
     success, message = delete_machine_from_provider_and_db(db, machine, provider)
+    if success:
+        request.session["flash_message"] = message
+    else:
+        request.session["flash_error"] = message
+    return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+
+
+@router.post("/{machine_id}/power/{action}")
+def change_machine_power(
+    lab_id: int,
+    machine_id: int,
+    action: str,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    redirect = require_trainer(request)
+    if redirect:
+        return redirect
+    if action not in {"start", "stop"}:
+        request.session["flash_error"] = "Action d'alimentation inconnue."
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+
+    machine = db.get(Machine, machine_id)
+    if machine is None or machine.lab_id != lab_id:
+        request.session["flash_error"] = "Machine introuvable."
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+    provider = db.get(Provider, machine.provider_id)
+    if provider is None:
+        request.session["flash_error"] = "Provider introuvable."
+        return RedirectResponse(url=f"/trainer/labs/{lab_id}", status_code=303)
+
+    success, message = power_machine(db, machine, provider, action)
     if success:
         request.session["flash_message"] = message
     else:

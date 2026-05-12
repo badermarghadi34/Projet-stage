@@ -52,15 +52,15 @@
           </section>
           <section>
             <h2>Applications</h2>
-            {% if applications %}
+            {% if application_cards %}
               <ul class="console-apps">
-                {% for application in applications %}
-                  {% if application.os_family in ["all", machine.os_type.value] and (not application.target_machine_id or application.target_machine_id == machine.id) %}
-                    <li>
-                      <strong>{{ application.name }}</strong>
-                      <span>{{ application.notes or application.package_name }}</span>
-                    </li>
-                  {% endif %}
+                {% for application in application_cards %}
+                  <li>
+                    <strong>{{ application.name }}</strong>
+                    {% if application.notes %}
+                      <span>{{ application.notes }}</span>
+                    {% endif %}
+                  </li>
                 {% endfor %}
               </ul>
             {% else %}

@@ -11,6 +11,8 @@ from app.services.esxi_vm import (
     create_vm_basic,
     destroy_vm,
     mark_vm_as_template,
+    power_off_vm,
+    power_on_vm,
     prepare_guest_remote_access,
 )
 from app.services import proxmox_vm
@@ -173,6 +175,32 @@ def delete_machine_from_provider_and_db(db: Session, machine: Machine, provider:
         return False, result.message
     _delete_machine_local_records(db, machine)
     return True, result.message
+
+
+def power_machine(db: Session, machine: Machine, provider: Provider, action: str) -> tuple[bool, str]:
+    if machine.is_template:
+        return False, "Action refusée : cette machine est un template."
+    if provider.type not in (ProviderType.esxi, ProviderType.proxmox):
+        return False, "Allumage/extinction disponible uniquement pour ESXi et Proxmox."
+
+    if provider.type == ProviderType.proxmox:
+        identifier = machine.last_error if machine.last_error and machine.last_error.isdigit() else machine.name
+        result = proxmox_vm.power_on_vm(provider, identifier) if action == "start" else proxmox_vm.power_off_vm(provider, identifier)
+    else:
+        result = power_on_vm(provider, machine.name) if action == "start" else power_off_vm(provider, machine.name)
+
+    if result.success:
+        machine.status = MachineStatus.running if action == "start" else MachineStatus.stopped
+        machine.last_error = None
+        db.commit()
+        db.refresh(machine)
+        if action == "start" and machine.ip_address:
+            sync_remote_access(db, machine)
+        return True, result.message
+
+    machine.last_error = result.message
+    db.commit()
+    return False, result.message
 
 
 def _delete_machine_local_records(db: Session, machine: Machine) -> None:

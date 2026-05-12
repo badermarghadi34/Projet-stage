@@ -7,8 +7,6 @@ services:
       MYSQL_DATABASE: guacamole_db
       MYSQL_USER: guacamole_user
       MYSQL_PASSWORD: guacamole_pass
-    ports:
-      - "3306:3306"
     volumes:
       - guacamole_mysql_data:/var/lib/mysql
       - ./infra/guacamole/init:/docker-entrypoint-initdb.d:ro

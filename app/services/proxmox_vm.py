@@ -97,20 +97,18 @@ def clone_template(provider: Provider, request: VMRequest) -> VMResult:
     if not task_result.success:
         return task_result
 
-    config_result = _post(
-        session,
-        f"/nodes/{node}/qemu/{vmid}/config",
-        {
-            "memory": request.ram_mb,
-            "cores": request.cpu,
-            "net0": f"virtio,bridge={request.network}",
-            "agent": 1,
-            "ciuser": request.username,
-            "cipassword": request.password,
-            "ipconfig0": _ipconfig(request),
-            "nameserver": request.dns or "",
-        },
-    )
+    config_payload = {
+        "memory": request.ram_mb,
+        "cores": request.cpu,
+        "net0": f"virtio,bridge={request.network}",
+        "agent": 1,
+        "ide2": _cloudinit_volume(request.datastore),
+        "ciuser": request.username,
+        "cipassword": request.password,
+        "ipconfig0": _ipconfig(request),
+        "nameserver": request.dns or "",
+    }
+    config_result = _post(session, f"/nodes/{node}/qemu/{vmid}/config", config_payload)
     if not config_result.success:
         return VMResult(False, f"VM clonée sur Proxmox mais configuration échouée : {config_result.message}")
 
@@ -184,6 +182,79 @@ def destroy_vm(provider: Provider, vmid_or_name: str) -> VMResult:
         if not task_result.success:
             return task_result
     return VMResult(True, f"VM Proxmox {clean_identifier} supprimée.")
+
+
+def power_on_vm(provider: Provider, vmid_or_name: str) -> VMResult:
+    identifier_result = _resolve_vmid(provider, vmid_or_name)
+    if not identifier_result.success:
+        return VMResult(False, identifier_result.message)
+
+    session_result = _connect(provider)
+    if not session_result.success:
+        return VMResult(False, session_result.message)
+    session = session_result.session
+    assert session is not None
+    node = _node(provider)
+
+    status_result = _get(session, f"/nodes/{node}/qemu/{identifier_result.value}/status/current")
+    if not status_result.success:
+        return VMResult(False, status_result.message)
+    status = json.loads(status_result.value).get("data", {}).get("status")
+    if status == "running":
+        return VMResult(True, f"VM Proxmox {identifier_result.value} déjà allumée.")
+
+    start_result = _post(session, f"/nodes/{node}/qemu/{identifier_result.value}/status/start", {})
+    if not start_result.success:
+        return VMResult(False, start_result.message)
+    if start_result.value:
+        task_result = _wait_for_task(session, node, start_result.value)
+        if not task_result.success:
+            return task_result
+    return VMResult(True, f"VM Proxmox {identifier_result.value} allumée.")
+
+
+def power_off_vm(provider: Provider, vmid_or_name: str) -> VMResult:
+    identifier_result = _resolve_vmid(provider, vmid_or_name)
+    if not identifier_result.success:
+        return VMResult(False, identifier_result.message)
+
+    session_result = _connect(provider)
+    if not session_result.success:
+        return VMResult(False, session_result.message)
+    session = session_result.session
+    assert session is not None
+    node = _node(provider)
+
+    status_result = _get(session, f"/nodes/{node}/qemu/{identifier_result.value}/status/current")
+    if not status_result.success:
+        return VMResult(False, status_result.message)
+    status = json.loads(status_result.value).get("data", {}).get("status")
+    if status == "stopped":
+        return VMResult(True, f"VM Proxmox {identifier_result.value} déjà éteinte.")
+
+    shutdown_result = _post(session, f"/nodes/{node}/qemu/{identifier_result.value}/status/shutdown", {"timeout": 60})
+    if shutdown_result.success and shutdown_result.value:
+        task_result = _wait_for_task(session, node, shutdown_result.value, timeout=90)
+        if task_result.success:
+            return VMResult(True, f"VM Proxmox {identifier_result.value} éteinte.")
+
+    stop_result = _post(session, f"/nodes/{node}/qemu/{identifier_result.value}/status/stop", {})
+    if not stop_result.success:
+        return VMResult(False, stop_result.message)
+    if stop_result.value:
+        task_result = _wait_for_task(session, node, stop_result.value)
+        if not task_result.success:
+            return task_result
+    return VMResult(True, f"VM Proxmox {identifier_result.value} éteinte.")
+
+
+def _resolve_vmid(provider: Provider, vmid_or_name: str) -> _ValueResult:
+    clean_identifier = (vmid_or_name or "").strip()
+    if not clean_identifier:
+        return _ValueResult(False, "VMID ou nom Proxmox manquant.")
+    if clean_identifier.isdigit():
+        return _ValueResult(True, "VMID Proxmox reçu.", clean_identifier)
+    return find_vmid_by_name(provider, clean_identifier)
 
 
 def find_vmid_by_name(provider: Provider, name: str) -> _ValueResult:
@@ -400,6 +471,11 @@ def _ipconfig(request: VMRequest) -> str:
     gateway = f",gw={request.gateway}" if request.gateway else ""
     ip_address = request.ip_address if "/" in request.ip_address else f"{request.ip_address}/24"
     return f"ip={ip_address}{gateway}"
+
+
+def _cloudinit_volume(storage: str) -> str:
+    clean_storage = (storage or "").strip() or "local-lvm"
+    return f"{clean_storage}:cloudinit"
 
 
 def _safe_iso_filename(filename: str) -> str:

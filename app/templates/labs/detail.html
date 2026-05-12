@@ -41,6 +41,8 @@
               <td>
                 {% if machine.status.value == "running" %}
                   <span class="status success">running</span>
+                {% elif machine.status.value == "stopped" %}
+                  <span class="status unknown">stopped</span>
                 {% elif machine.status.value == "error" %}
                   <span class="status failed">error</span>
                 {% else %}
@@ -63,6 +65,17 @@
               <td>{{ "-" if machine.last_error and machine.last_error.isdigit() else machine.last_error or "-" }}</td>
               <td>
                 <a class="button secondary" href="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/edit">Modifier</a>
+                {% if not machine.is_template %}
+                  {% if machine.status.value == "running" %}
+                    <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/power/stop" onsubmit="return confirm('Éteindre cette VM ?');">
+                      <button class="secondary" type="submit">Éteindre</button>
+                    </form>
+                  {% elif machine.status.value in ["stopped", "error"] %}
+                    <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/power/start">
+                      <button class="secondary" type="submit">Allumer</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
                 {% if machine.is_template_candidate and not machine.is_template %}
                   <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/machines/{{ machine.id }}/mark-template">
                     <button class="secondary" type="submit">Template</button>
@@ -111,7 +124,7 @@
               <th>OS</th>
               <th>Machine cible</th>
               <th>Méthode</th>
-              <th>Paquet / rôle / commande</th>
+              <th>Cible</th>
               <th>Notes</th>
               <th>Actions</th>
             </tr>
@@ -142,8 +155,22 @@
                     Toutes compatibles
                   {% endif %}
                 </td>
-                <td>{{ application.install_method }}</td>
-                <td>{{ application.package_name }}</td>
+                <td>
+                  {% if application.install_method == "command" %}
+                    commande
+                  {% elif application.install_method == "role" %}
+                    rôle
+                  {% else %}
+                    {{ application.install_method }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if application.install_method == "command" %}
+                    <pre class="command-preview">{{ application.package_name }}</pre>
+                  {% else %}
+                    {{ application.package_name }}
+                  {% endif %}
+                </td>
                 <td>{{ application.notes or "-" }}</td>
                 <td>
                   <form class="inline" method="post" action="/trainer/labs/{{ lab.id }}/applications/{{ application.id }}/delete" onsubmit="return confirm('Retirer cette application du lab ?');">
@@ -185,17 +212,15 @@
       <div>
         <label for="app_install_method">Méthode Ansible</label>
         <select id="app_install_method" name="install_method" required>
-          <option value="package">package</option>
-          <option value="apt">apt</option>
-          <option value="chocolatey">chocolatey</option>
-          <option value="winget">winget</option>
-          <option value="role">role</option>
-          <option value="command">command</option>
+          <option value="package">Paquet système</option>
+          <option value="apt">Paquet apt</option>
+          <option value="command">Commande shell / CLI</option>
+          <option value="role">Rôle Ansible</option>
         </select>
       </div>
-      <div>
-        <label for="app_package_name">Paquet / rôle / commande</label>
-        <input id="app_package_name" name="package_name" type="text" placeholder="git, docker.io, googlechrome, geerlingguy.docker..." required>
+      <div id="app_target_value_field">
+        <label id="app_target_value_label" for="app_package_name">Paquet</label>
+        <textarea id="app_package_name" name="package_name" class="app-target-value" rows="1" placeholder="git, docker.io, qemu-guest-agent..." required></textarea>
       </div>
       <div class="full">
         <label for="app_notes">Notes</label>
@@ -205,6 +230,68 @@
         <button type="submit">Ajouter l'application</button>
       </div>
     </form>
+    <style>
+      .app-target-value {
+        min-height: 50px;
+        line-height: 1.5;
+      }
+      .app-target-value.command-mode {
+        min-height: 180px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      }
+      .command-preview {
+        max-width: 420px;
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: 0.92rem/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        color: #dbeafe;
+      }
+    </style>
+    <script>
+      const appInstallMethod = document.getElementById("app_install_method");
+      const appTargetValue = document.getElementById("app_package_name");
+      const appTargetValueField = document.getElementById("app_target_value_field");
+      const appTargetValueLabel = document.getElementById("app_target_value_label");
+      const appMethodFields = {
+        package: {
+          label: "Paquet",
+          placeholder: "git, docker.io, qemu-guest-agent...",
+          full: false,
+          command: false,
+        },
+        apt: {
+          label: "Paquet apt",
+          placeholder: "openssh-server, docker.io, nginx...",
+          full: false,
+          command: false,
+        },
+        role: {
+          label: "Rôle Ansible",
+          placeholder: "geerlingguy.docker, community.general...",
+          full: false,
+          command: false,
+        },
+        command: {
+          label: "Commande shell / CLI",
+          placeholder: "apt-get update && apt-get install -y docker.io",
+          full: true,
+          command: true,
+        },
+      };
+
+      function refreshApplicationTargetField() {
+        const config = appMethodFields[appInstallMethod.value] || appMethodFields.package;
+        appTargetValueLabel.textContent = config.label;
+        appTargetValue.placeholder = config.placeholder;
+        appTargetValueField.classList.toggle("full", config.full);
+        appTargetValue.classList.toggle("command-mode", config.command);
+        appTargetValue.rows = config.command ? 6 : 1;
+      }
+
+      appInstallMethod.addEventListener("change", refreshApplicationTargetField);
+      refreshApplicationTargetField();
+    </script>
   </section>
   <section class="panel" style="margin-top: 18px;">
     <h2>Stagiaires assignés</h2>

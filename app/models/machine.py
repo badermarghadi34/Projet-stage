@@ -10,6 +10,7 @@ from app.db.session import Base
 class MachineStatus(str, enum.Enum):
     creating = "creating"
     running = "running"
+    stopped = "stopped"
     error = "error"
 
 

@@ -1,3 +1,5 @@
+import shlex
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -121,6 +123,12 @@ def console_page(machine_id: int, request: Request, db: Session = Depends(get_db
         .where(LabApplication.lab_id == machine.lab_id)
         .order_by(LabApplication.os_family, LabApplication.name)
     ).all()
+    application_cards = [
+        _application_card(application)
+        for application in applications
+        if application.os_family in ("all", machine.os_type.value)
+        and (application.target_machine_id is None or application.target_machine_id == machine.id)
+    ]
     remote_access = db.scalar(select(RemoteAccess).where(RemoteAccess.machine_id == machine.id))
     return templates.TemplateResponse(
         "student/machine_console.html",
@@ -132,6 +140,7 @@ def console_page(machine_id: int, request: Request, db: Session = Depends(get_db
             "remote_access": remote_access,
             "remote_accesses": remote_accesses,
             "applications": applications,
+            "application_cards": application_cards,
         },
     )
 
@@ -149,3 +158,49 @@ def _student_labs(db: Session, user_id: int) -> list[Lab]:
 
 def _student_has_lab(db: Session, user_id: int, lab_id: int) -> bool:
     return db.scalar(select(LabUser).where(LabUser.user_id == user_id, LabUser.lab_id == lab_id)) is not None
+
+
+def _application_card(application: LabApplication) -> dict[str, object]:
+    items = _application_items(application)
+    return {
+        "name": application.name,
+        "packages": items,
+        "notes": application.notes,
+        "method": application.install_method,
+    }
+
+
+def _application_items(application: LabApplication) -> list[str]:
+    target = application.package_name.strip()
+    if not target:
+        return []
+    if application.install_method in {"package", "apt", "role"}:
+        return [item.strip() for item in target.replace(",", " ").split() if item.strip()]
+    if application.install_method != "command":
+        return []
+
+    try:
+        tokens = shlex.split(target)
+    except ValueError:
+        return []
+
+    items: list[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        is_apt = token in {"apt", "apt-get"} and index + 1 < len(tokens) and tokens[index + 1] == "install"
+        if not is_apt:
+            index += 1
+            continue
+
+        index += 2
+        while index < len(tokens):
+            value = tokens[index]
+            if value in {"&&", ";", "||"}:
+                break
+            if "=" in value or value.startswith("-"):
+                index += 1
+                continue
+            items.append(value)
+            index += 1
+    return items

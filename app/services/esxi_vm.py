@@ -218,6 +218,80 @@ def mark_vm_as_template(provider: Provider, vm_name: str) -> VMResult:
             Disconnect(service_instance)
 
 
+def power_on_vm(provider: Provider, vm_name: str) -> VMResult:
+    try:
+        from pyVim.connect import Disconnect, SmartConnect
+        from pyVmomi import vim
+    except ImportError:
+        return VMResult(False, "pyVmomi n'est pas installé. Impossible d'allumer la VM sur ESXi.")
+
+    service_instance = None
+    try:
+        context = ssl._create_unverified_context()
+        service_instance = SmartConnect(
+            host=provider.host,
+            user=provider.username,
+            pwd=provider.password,
+            port=provider.port,
+            sslContext=context,
+            connectionPoolTimeout=15,
+        )
+        content = service_instance.RetrieveContent()
+        vm = _find_object(content, vim.VirtualMachine, vm_name)
+        if vm is None:
+            return VMResult(False, f"VM ESXi introuvable : {vm_name}")
+        if vm.config.template:
+            return VMResult(False, "Cette machine est un template ESXi.")
+        if vm.runtime.powerState == vim.VirtualMachinePowerState.poweredOn:
+            return VMResult(True, f"VM '{vm_name}' déjà allumée sur ESXi.")
+        power_result = _wait_for_task(vm.PowerOnVM_Task(), vim)
+        if not power_result.success:
+            return power_result
+        return VMResult(True, f"VM '{vm_name}' allumée sur ESXi.")
+    except Exception as exc:
+        return VMResult(False, f"Allumage ESXi échoué : {exc}")
+    finally:
+        if service_instance is not None:
+            Disconnect(service_instance)
+
+
+def power_off_vm(provider: Provider, vm_name: str) -> VMResult:
+    try:
+        from pyVim.connect import Disconnect, SmartConnect
+        from pyVmomi import vim
+    except ImportError:
+        return VMResult(False, "pyVmomi n'est pas installé. Impossible d'éteindre la VM sur ESXi.")
+
+    service_instance = None
+    try:
+        context = ssl._create_unverified_context()
+        service_instance = SmartConnect(
+            host=provider.host,
+            user=provider.username,
+            pwd=provider.password,
+            port=provider.port,
+            sslContext=context,
+            connectionPoolTimeout=15,
+        )
+        content = service_instance.RetrieveContent()
+        vm = _find_object(content, vim.VirtualMachine, vm_name)
+        if vm is None:
+            return VMResult(False, f"VM ESXi introuvable : {vm_name}")
+        if vm.config.template:
+            return VMResult(False, "Cette machine est un template ESXi.")
+        if vm.runtime.powerState == vim.VirtualMachinePowerState.poweredOff:
+            return VMResult(True, f"VM '{vm_name}' déjà éteinte sur ESXi.")
+        power_result = _wait_for_task(vm.PowerOffVM_Task(), vim)
+        if not power_result.success:
+            return power_result
+        return VMResult(True, f"VM '{vm_name}' éteinte sur ESXi.")
+    except Exception as exc:
+        return VMResult(False, f"Extinction ESXi échouée : {exc}")
+    finally:
+        if service_instance is not None:
+            Disconnect(service_instance)
+
+
 def destroy_vm(provider: Provider, vm_name: str) -> VMResult:
     try:
         from pyVim.connect import Disconnect, SmartConnect

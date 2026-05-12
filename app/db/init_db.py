@@ -12,10 +12,18 @@ DEFAULT_STUDENT_USERNAMES = ("stagiaire", "Karim", "Yanis", "rani", "bader")
 
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    _add_machine_status_values()
     _add_missing_machine_columns()
     _add_missing_provider_columns()
     _add_missing_lab_application_columns()
     _seed_default_users()
+
+
+def _add_machine_status_values() -> None:
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TYPE machinestatus ADD VALUE IF NOT EXISTS 'stopped'"))
 
 
 def _add_missing_machine_columns() -> None:

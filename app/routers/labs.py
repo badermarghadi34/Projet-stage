@@ -126,7 +126,7 @@ def add_lab_application(
     clean_name = name.strip()
     clean_package = package_name.strip()
     clean_os_family = os_family if os_family in {"all", "linux", "windows"} else "all"
-    clean_method = install_method if install_method in {"package", "apt", "chocolatey", "winget", "role", "command"} else "package"
+    clean_method = install_method if install_method in {"package", "apt", "role", "command"} else "package"
     clean_target_machine_id = target_machine_id if target_machine_id > 0 else None
     if clean_target_machine_id is not None:
         target_machine = db.get(Machine, clean_target_machine_id)
